@@ -4,7 +4,12 @@ project(VocalFit VERSION 0.1.0 LANGUAGES C CXX)
 
 # Configure JUCE_DIR to the JUCE CMake package and JUCE_AAX_SDK_PATH to an
 # Avid AAX SDK installation. The SDK is intentionally not vendored here.
-find_package(JUCE CONFIG REQUIRED)
+set(JUCE_SOURCE_DIR "" CACHE PATH "Optional path to a JUCE source checkout")
+if(JUCE_SOURCE_DIR)
+    add_subdirectory("${JUCE_SOURCE_DIR}" JUCE)
+else()
+    find_package(JUCE CONFIG REQUIRED)
+endif()
 
 set(JUCE_AAX_SDK_PATH "" CACHE PATH "Path to the licensed Avid AAX SDK")
 if(NOT JUCE_AAX_SDK_PATH)
