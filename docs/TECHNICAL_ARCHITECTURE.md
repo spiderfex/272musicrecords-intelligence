@@ -1,49 +1,50 @@
-# Technical architecture — initial proposal
+# Technical architecture — AAX Native proposal
 
 ## 1. Target platform
 
-- First host format: VST3.
-- First host for validation: Steinberg Cubase.
-- Framework candidate: JUCE.
-- Language candidate: modern C++.
-- AU support may be considered after the VST3 signal path and host-sidechain behaviour are validated.
-
-These are design choices under evaluation, not a claim that a build system or plugin binary already exists.
+- Primary host: Avid Pro Tools.
+- Primary plugin format: **AAX Native**.
+- Framework candidate: JUCE with modern C++.
+- Initial CPU target: Apple Silicon macOS.
+- AAX development requires the appropriate Avid AAX SDK and compliance with its terms. A distributable AAX build also requires the applicable PACE signing workflow. SDKs, certificates and credentials must never be committed to the repository.
+- Remote macOS CI is the preferred build path to reduce load and setup on the user's MacBook. The resulting binary still requires installation and validation in Pro Tools on the target Mac.
 
 ## 2. Plugin topology
 
-**Main input:** lead vocal (mono or stereo).
+**Main input:** lead vocal, mono or stereo.
 
-**Auxiliary input:** instrumental beat, delivered through the host's sidechain bus.
+**Auxiliary input:** instrumental beat delivered through the AAX sidechain bus.
 
 **Output:** processed vocal only.
 
-The sidechain should be declared through the plugin format/framework and explicitly enabled/routed in the host. The implementation must not assume that every DAW exposes sidechain buses in the same way.
+The sidechain must be declared using the AAX/JUCE-supported bus configuration and validated in Pro Tools. Do not assume VST3 or AU sidechain routing behaviour is identical to AAX.
 
-## 3. Processing blocks
+## 3. Processing architecture
 
-1. Input conditioning and channel-layout handling.
-2. Analysis tap for vocal.
-3. Analysis tap for beat sidechain.
-4. Windowing and spectral transform.
-5. Temporal smoothing and frequency-band feature extraction.
-6. Masking/overlap estimator.
-7. Correction target and depth limiter.
-8. Smooth dynamic filter/EQ stage.
-9. Output and bypass management.
-10. Metering/visualization data handoff to the UI.
+1. Main vocal input and channel-layout handling.
+2. Sidechain beat input and activity detection.
+3. Independent vocal and beat analysis taps.
+4. Windowing and spectral feature extraction.
+5. Temporal smoothing and overlap estimator.
+6. Correction target and safety limiter.
+7. Dynamic vocal EQ / frequency-selective attenuation.
+8. Conservative clarity stage.
+9. Bounded glue stage (dynamics and harmonic density).
+10. Parallel MIX and output management.
+11. Bypass, A/B, metering and UI data handoff.
 
-The analysis path and audio path should be decoupled so that UI rendering cannot block audio processing.
+AUTO FIT is a macro mapping to bounded parameters of the same processing stages. It must not create duplicate processing or bypass manual safety limits.
 
 ## 4. DSP design principles
 
 - Use bounded processing and preallocated buffers.
 - Avoid allocations, mutex waits, logging, disk access and network calls in the audio callback.
 - Smooth control changes to avoid zipper noise.
-- Bound maximum attenuation and rate of change.
+- Bound maximum attenuation, gain reduction, drive and rate of change.
 - Keep detector behaviour deterministic and testable.
 - Treat spectral overlap as a useful feature, not proof of perceptual masking.
-- Validate any phase, latency and transient trade-offs with measurement and listening.
+- Validate phase, latency, transient and stereo trade-offs with measurement and listening.
+- Prefer low-latency processing for live tracking; document any quality/latency modes if later introduced.
 
 ## 5. Analysis candidates
 
@@ -51,50 +52,63 @@ A short-time Fourier transform (STFT) is a reasonable prototype basis. Window si
 
 Potential features:
 - vocal magnitude spectrum;
-- sidechain magnitude spectrum;
+- beat sidechain magnitude spectrum;
 - band-wise relative energy;
 - temporal persistence of overlap;
-- confidence/stability estimate.
+- confidence/stability estimate;
+- sidechain activity and signal-quality checks.
 
-No final detector formula is selected yet. It should be developed and tested against representative vocal/beat material.
+No final detector formula is selected yet. It must be developed and tested against representative vocal/beat material.
 
 ## 6. Dynamic correction candidates
 
 A first prototype can use a bank of smoothed peaking filters or another bounded dynamic-EQ structure. Filter count, centre-frequency mapping, bandwidth, maximum attenuation and attack/release behaviour remain experimental parameters.
 
-The correction should be applied to the vocal only. A conservative maximum correction and a global depth control are required.
+Correction is applied to the vocal only. The maximum correction must be conservative and user-adjustable. Clarity and glue stages must have bounded ranges and neutral defaults.
 
-## 7. Real-time and host requirements
+## 7. Parameters and automation
+
+- AUTO FIT
+- SPACE
+- CLARITY
+- GLUE
+- MIX
+- BYPASS
+- A/B or snapshot comparison, subject to AAX host/API support
+
+All continuous parameters need stable IDs, normalized ranges, sensible defaults, host automation support and state persistence. Parameter changes must be safe on the audio thread.
+
+## 8. Real-time and host requirements
 
 - Support mono and stereo main input layouts.
-- Support an optional mono/stereo sidechain layout where practical.
+- Declare and validate an optional mono/stereo sidechain input.
 - Handle sidechain silence and disconnection.
 - Handle changing sample rates and maximum block sizes.
-- Report plugin latency to the host if the selected analysis/processing design introduces it.
-- Implement robust bypass and state save/restore.
-- Test automation and parameter changes under host control.
+- Report plugin latency to Pro Tools if the selected design introduces it.
+- Implement robust bypass, state save/restore and automation.
+- Test Pro Tools insert, sidechain routing, session reopen, offline bounce and real-time playback.
 
-## 8. UI communication
+## 9. UI communication
 
 The UI should show:
-- vocal spectrum;
-- beat reference spectrum;
-- regions where the detector recommends or applies correction;
-- correction amount;
+- vocal and beat-reference activity;
+- broad spectral information;
+- regions where correction is recommended or active;
+- AUTO FIT and manual controls;
 - sidechain connection/activity state;
-- bypass and A/B controls.
+- bypass and level-matched A/B workflow.
 
 UI updates must use a thread-safe, non-blocking data exchange pattern. The audio thread must never wait for the UI.
 
-## 9. Validation plan
+## 10. Validation plan
 
 - Unit tests for detector and filter behaviour.
 - Offline test signals: tones, noise, sweeps, impulses and controlled overlaps.
 - Real-world test sessions with isolated vocal and beat stems.
-- Null/latency and gain-staging checks where applicable.
+- Latency, gain-staging, CPU and denormal checks.
 - Listening tests at matched loudness.
-- Host tests in Cubase across common buffer sizes and sample rates.
+- Pro Tools AAX tests on Apple Silicon across common buffer sizes and sample rates.
 
-## 10. Build and delivery
+## 11. Build and delivery
 
-A reproducible build pipeline is required before a distributable plugin can be promised. The project may use a remote build runner to reduce local development setup, but the resulting plugin still needs installation and real-world testing on the target Mac and DAW.
+A reproducible remote macOS build pipeline is preferred. The AAX SDK and signing material must be provided through authorized, protected CI configuration; they must not be copied into a public repository. The final AAX binary must be installed and tested in Pro Tools on the target Mac before compatibility or release readiness is claimed.
