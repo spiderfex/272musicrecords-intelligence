@@ -1,78 +1,73 @@
-# Product specification — 272MusicRecords INTELLIGENCE
+# Product specification — 272MusicRecords VOCAL FIT
 
 ## 1. Product purpose
 
-Help music producers make a lead vocal sit clearly and naturally inside an already-produced instrumental beat by detecting and managing frequency-domain masking.
+Help a producer make a recorded lead vocal sit naturally inside an already-produced instrumental beat with a simple, explainable workflow. The plugin compares the vocal with a beat reference and applies restrained, controlled corrections to the vocal only.
 
-The intended first audience is rap and melodic-vocal producers, with modern German rap as an important reference use case.
+The product is designed first for Avid Pro Tools users working in rap, trap, pop and melodic-vocal productions.
 
-## 2. User problem
+## 2. User workflow
 
-A vocal and a dense, often already-mastered beat can compete in similar frequency regions. Static EQ may solve one moment but make another moment sound thin or unnatural. The user needs a processor that compares the vocal with the beat and makes restrained, explainable corrections.
+1. Insert VOCAL FIT on the vocal track.
+2. Route the instrumental beat to the plugin's AAX auxiliary sidechain input.
+3. Press or enable AUTO FIT to analyze the vocal and beat.
+4. Adjust the main amount control to choose how strongly the suggested correction is applied.
+5. Use the individual controls when more direction is needed.
+6. Compare bypass and processed audio at matched loudness.
 
-## 3. Intended signal flow
+The beat is a reference signal only. The plugin outputs the processed vocal, not a vocal/beat mix.
 
-1. Insert the plugin on the vocal track.
-2. Route the instrumental beat to the plugin's auxiliary/sidechain input using the DAW's supported routing.
-3. Analyze the vocal as the main input and the beat as the reference.
-4. Estimate relevant overlap/masking regions.
-5. Apply controlled dynamic correction to the vocal.
-6. Monitor the result with bypass and A/B comparison.
+## 3. Interface and controls
 
-The beat is a reference signal; it is not mixed into the plugin output.
+### Main control
+- **AUTO FIT:** one macro control for overall correction strength. It coordinates the analysis-driven tonal correction and restrained glue processing. It must not hide or override user-set safety limits.
+
+### Manual controls
+- **SPACE:** controls the amount of frequency-selective dynamic correction intended to reduce vocal/beat competition.
+- **CLARITY:** adjusts a conservative vocal-presence/definition stage. It must not apply a fixed boost regardless of source material.
+- **GLUE:** controls subtle, bounded dynamics and harmonic density to help the vocal feel cohesive. It must not promise perceptual blending in every mix.
+- **MIX:** parallel blend between the unprocessed and processed vocal.
+- **BYPASS / A-B:** reliable comparison controls.
+- **SIDECHAIN status:** clearly shows whether the beat reference is connected and active.
+
+AUTO FIT and the manual controls must remain understandable and predictable. The macro should coordinate the same underlying processors, not stack a second hidden chain on top of them.
 
 ## 4. MVP requirements
 
 ### Analysis
-- Analyze main vocal input and beat sidechain independently.
+- Analyze the vocal main input and beat sidechain independently.
 - Provide stable, smoothed spectral information.
-- Distinguish signal energy overlap from a definitive perceptual masking judgement; the latter requires listening validation.
-- Handle missing or inactive sidechain gracefully.
+- Identify candidate frequency overlap; do not present spectral overlap as definitive proof of audible masking.
+- Handle absent, silent or disconnected sidechain gracefully.
+- Avoid reacting aggressively to short transients or pauses.
 
 ### Processing
 - Apply bounded, frequency-selective dynamic attenuation to the vocal.
-- Provide a global correction amount/depth control.
-- Avoid abrupt parameter changes, clicks and unstable gain modulation.
-- Include a reliable bypass path.
-
-### User control
-- Provide an assisted mode and a manual/limited mode.
-- Make active correction regions visible.
-- Support A/B comparison.
-- Provide sensible defaults and prevent extreme settings from being the default.
+- Keep clarity processing source-dependent and conservative.
+- Implement restrained glue processing with bounded gain reduction and harmonic drive.
+- Provide global AUTO FIT and independent manual controls.
+- Smooth all control changes and prevent clicks, pumping and unstable gain modulation.
+- Include reliable bypass and parallel MIX.
 
 ### Reliability
-- No memory allocation, blocking locks, file I/O or unpredictable operations on the real-time audio thread.
-- Handle mono and stereo vocal inputs.
+- No memory allocation, blocking locks, file I/O, network calls or unpredictable operations on the real-time audio thread.
+- Handle mono and stereo vocal layouts.
 - Handle sample-rate and block-size changes safely.
 - Report and document latency accurately.
+- Save and restore all parameter states and support Pro Tools automation.
 
 ## 5. Out of scope for the first prototype
 
 - Claims that the plugin learns a user's taste or trains itself.
 - Cloud processing or account-based activation.
-- Mastering an entire mix automatically.
-- Replacing the producer's judgement.
-- Guaranteed compatibility with every DAW before host testing.
+- Automatically mastering the complete mix.
+- Guaranteed improvement on every vocal/beat pair.
+- Replacing the producer's listening judgement.
 
-## 6. Initial user workflow
+## 6. Success criteria
 
-- Insert on lead vocal.
-- Enable the host sidechain and route the beat to it.
-- Start with conservative correction.
-- Compare bypass and processed signal at matched perceived loudness.
-- Adjust depth and target behaviour by ear.
-- Check the vocal in the full mix and on alternate monitoring systems.
+The prototype is useful only if controlled listening tests show that it can reduce audible competition in relevant passages while preserving vocal body, intelligibility, natural dynamics and transients. It must remain stable in Pro Tools, avoid obvious tonal holes or pumping, and behave safely when the sidechain is absent.
 
-## 7. Success criteria
+## 7. Product positioning
 
-The prototype is useful only if controlled listening tests show that it can:
-- reduce clearly audible vocal/beat competition in relevant passages;
-- preserve vocal body, intelligibility and natural dynamics;
-- avoid pumping, lisping, phase artefacts or obvious tonal holes;
-- remain stable at common audio buffer sizes;
-- behave predictably when the sidechain is absent or changes.
-
-## 8. Product positioning
-
-An original 272MusicRecords tool for vocal/beat interaction analysis and controlled dynamic tonal correction. The product must establish its own DSP behaviour, interface, naming and visual identity.
+An original 272MusicRecords AAX vocal/beat integration assistant: one AUTO FIT macro plus direct SPACE, CLARITY, GLUE and MIX controls. The interface should make the complex work approachable without misrepresenting what the DSP can detect.
