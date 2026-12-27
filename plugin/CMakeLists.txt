@@ -19,7 +19,7 @@ juce_add_plugin(VocalFit
     COMPANY_NAME "272MusicRecords"
     BUNDLE_ID "com.272musicrecords.vocalfit"
     PLUGIN_MANUFACTURER_CODE Tmrf
-    PLUGIN_CODE VcFt
+    PLUGIN_CODE vcFt
     PRODUCT_NAME "272MusicRecords VOCAL FIT"
     DESCRIPTION "Vocal and instrumental interaction processor"
     IS_SYNTH FALSE
