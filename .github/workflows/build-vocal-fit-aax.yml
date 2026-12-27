@@ -1,0 +1,62 @@
+name: Build VOCAL FIT AAX (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/aax-vocal-fit"]
+    paths:
+      - "plugin/**"
+      - ".github/workflows/build-vocal-fit-aax.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-aax:
+    runs-on: macos-14
+    steps:
+      - name: Check out VOCAL FIT
+        uses: actions/checkout@v4
+
+      - name: Check required protected SDK secret
+        env:
+          AAX_SDK_ARCHIVE_BASE64: ${{ secrets.AAX_SDK_ARCHIVE_BASE64 }}
+        run: |
+          if [ -z "$AAX_SDK_ARCHIVE_BASE64" ]; then
+            echo "::error::Missing AAX_SDK_ARCHIVE_BASE64 repository secret. Add an authorized Avid AAX SDK archive as a base64-encoded ZIP secret before running this workflow."
+            exit 1
+          fi
+
+      - name: Restore authorized AAX SDK
+        env:
+          AAX_SDK_ARCHIVE_BASE64: ${{ secrets.AAX_SDK_ARCHIVE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/aax-sdk"
+          printf '%s' "$AAX_SDK_ARCHIVE_BASE64" | base64 --decode > "$RUNNER_TEMP/aax-sdk.zip"
+          ditto -x -k "$RUNNER_TEMP/aax-sdk.zip" "$RUNNER_TEMP/aax-sdk"
+          echo "AAX_SDK_ROOT=$RUNNER_TEMP/aax-sdk" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/aax-sdk.zip"
+
+      - name: Check out pinned JUCE release
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.6
+          path: JUCE
+
+      - name: Configure AAX Native
+        run: |
+          cmake -S plugin -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DJUCE_SOURCE_DIR="$GITHUB_WORKSPACE/JUCE" \
+            -DJUCE_AAX_SDK_PATH="$AAX_SDK_ROOT"
+
+      - name: Build AAX
+        run: cmake --build build --config Release --parallel 2
+
+      - name: Upload AAX build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: 272MusicRecords-VOCAL-FIT-AAX-macOS
+          path: build/**/Release/*.aaxplugin
+          if-no-files-found: error
